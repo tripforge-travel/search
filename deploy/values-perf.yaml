@@ -13,6 +13,6 @@ pdb:
   enabled: true
   minAvailable: 1
 env:
-  REDIS_HOST: __ELASTICACHE_ENDPOINT__
+  REDIS_HOST: master.tripforge-perf.ygmbw5.use2.cache.amazonaws.com
 secrets:
   - {env: REDIS_PASSWORD, key: tripforge/perf/search/redis, property: password}
