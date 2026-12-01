@@ -1,0 +1,63 @@
+# The platform's CI for a service. Copy to .github/workflows/ci.yaml and set
+# SERVICE and JAVA_VERSION. The push to ECR runs only when the repository
+# variable AWS_ROLE_ARN is set (the platform sets it once the registry exists).
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["deploy/values-*.yaml"]
+permissions:
+  contents: write
+  id-token: write
+env:
+  SERVICE: search
+  JAVA_VERSION: "21"
+  AWS_REGION: us-east-2
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ env.JAVA_VERSION }}", cache: maven }
+      - name: Build and test
+        run: mvn -B -ntp verify
+      - name: Image tag (<semver>-<sha7>)
+        id: tag
+        run: |
+          v=$(mvn -q -ntp help:evaluate -Dexpression=project.version -DforceStdout)
+          echo "tag=${v%-SNAPSHOT}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Build image
+        run: >
+          docker build --build-arg JAVA_VERSION=${JAVA_VERSION}
+          --build-arg GIT_COMMIT=${GITHUB_SHA}
+          --build-arg GIT_SOURCE=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}
+          -t ${SERVICE}:${{ steps.tag.outputs.tag }} .
+      - name: AWS credentials (OIDC)
+        if: github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ vars.AWS_ROLE_ARN }}", aws-region: "${{ env.AWS_REGION }}" }
+      - name: Push the image to ECR
+        if: github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
+        run: |
+          reg=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${AWS_REGION}.amazonaws.com
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$reg"
+          docker tag ${SERVICE}:${{ steps.tag.outputs.tag }} $reg/tripforge/${SERVICE}:${{ steps.tag.outputs.tag }}
+          docker push $reg/tripforge/${SERVICE}:${{ steps.tag.outputs.tag }}
+      - name: Token to record the deployed tag (tripforge-ci-bot, 1 hour)
+        if: github.event_name == 'push' && vars.AWS_ROLE_ARN != '' && vars.CI_APP_ID != ''
+        id: bot
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+      - name: Record the deployed tag
+        if: github.event_name == 'push' && vars.AWS_ROLE_ARN != '' && vars.CI_APP_ID != ''
+        run: |
+          yq -i '.image.tag = "${{ steps.tag.outputs.tag }}"' deploy/values-perf.yaml
+          git config user.name "tripforge-ci-bot[bot]"
+          git config user.email "${{ vars.CI_APP_ID }}+tripforge-ci-bot[bot]@users.noreply.github.com"
+          git commit -am "perf: deploy ${SERVICE} ${{ steps.tag.outputs.tag }} [skip ci]"
+          git push "https://x-access-token:${{ steps.bot.outputs.token }}@github.com/${{ github.repository }}.git" HEAD:main

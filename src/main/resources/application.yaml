@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: search
+  mvc:
+    problemdetails:
+      enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # ElastiCache needs TLS: deploy/values.yaml turns it on.
+      ssl:
+        enabled: false
+
+clients:
+  flights-url: ${FLIGHTS_URL:http://localhost:8081}
+  hotels-url: ${HOTELS_URL:http://localhost:8082}
+  cars-url: ${CARS_URL:http://localhost:8083}
+  pricing-url: ${PRICING_URL:http://localhost:8084}
+  currency-url: ${CURRENCY_URL:http://localhost:8086}
+
+search:
+  results-per-kind: 20
+  inventory-limit: 50
+  recent-ttl: 5m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        http.client.requests: true
