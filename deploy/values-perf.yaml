@@ -1,23 +1,18 @@
 # search: perf environment (namespace tripforge-shopping).
 image:
   repository: __ECR_REGISTRY__/tripforge/search
-  tag: 0.1.0-0000000
-
+  tag: 0.1.0-4151401
 replicas: 2
-
 resources:
   requests:
     cpu: 500m
     memory: 768Mi
   limits:
     memory: 1Gi
-
 pdb:
   enabled: true
   minAvailable: 1
-
 env:
   REDIS_HOST: __ELASTICACHE_ENDPOINT__
-
 secrets:
-  - { env: REDIS_PASSWORD, key: tripforge/perf/search/redis, property: password }
+  - {env: REDIS_PASSWORD, key: tripforge/perf/search/redis, property: password}
