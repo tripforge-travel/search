@@ -1,7 +1,7 @@
 # search: perf environment (namespace tripforge-shopping).
 image:
   repository: __ECR_REGISTRY__/tripforge/search
-  tag: 0.1.0-2e37996
+  tag: 0.1.0-1f83329
 replicas: 2
 resources:
   requests:
