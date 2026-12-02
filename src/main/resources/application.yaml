@@ -31,6 +31,10 @@ management:
       exposure:
         include: health,info,env,prometheus
   endpoint:
+    env:
+      # Assay (and support) read configured values from /actuator/env; the
+      # management endpoint is only reachable inside the cluster.
+      show-values: always
     health:
       probes:
         enabled: true
